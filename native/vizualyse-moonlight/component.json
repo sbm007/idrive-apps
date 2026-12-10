@@ -1,10 +1,10 @@
 {
   "id": "vizualyse-moonlight",
   "kind": "tool",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "license": "GPL-3.0-or-later",
   "title": "Moonlight",
-  "description": "EXPERIMENTAL. Streams games from a PC running Sunshine (GameStream) to the central screen (or the cluster or the HUD) while parked, decoded on the car's GPU, with the sound through the speakers and game controllers (a wired Xbox 360-style USB pad, or the phone as a pad; no Bluetooth pads). Pair the PC and pick a game on the phone page: scan the QR code on the iDrive Moonlight page.",
+  "description": "EXPERIMENTAL. Streams games from a PC running Sunshine (GameStream) to the central screen (or the cluster or the HUD) while parked, decoded on the car's GPU, with the sound through the speakers and game controllers (a wired Xbox 360-style USB pad, or the phone as a pad; no Bluetooth pads). Pair the PC and pick a game on the phone page: scan the QR code on the iDrive Moonlight page, with a Tailscale SOCKS5 fallback when the PC is not directly reachable.",
   "requires": {
     "mgu-deploy": "0.7.0",
     "cluster-render": "0.4.2",
@@ -29,14 +29,69 @@
     "build.sh"
   ],
   "platform": {
-    "native/frame_out": { "version": "1.0.0", "files": { "core/frame_out.c": "frame_out.c", "core/frame_out.h": "frame_out.h" } },
-    "native/touch": { "version": "1.0.0", "files": { "core/touch.c": "touch.c", "core/touch.h": "touch.h" } },
-    "native/winston_out": { "version": "1.0.0", "files": { "core/winston_out.c": "winston_out.c", "core/winston_out.h": "winston_out.h", "core/protocol/ivi-application.xml": "ivi-application.xml", "core/protocol/ivi-controller.xml": "ivi-controller.xml", "core/protocol/linux-dmabuf-unstable-v1.xml": "linux-dmabuf-unstable-v1.xml" } },
-    "common/qrcode": { "version": "1.0.0", "files": { "src/qrcode.js": "qrcode.js" } },
-    "tool/cluster_render_client": { "version": "1.0.0", "files": { "src/cluster_render_client.js": "cluster_render_client.js" } },
-    "tool/touch_ui": { "version": "1.0.0", "files": { "src/ui_canvas.js": "ui_canvas.js", "src/ui_kit.js": "ui_kit.js", "src/ui_host.js": "ui_host.js", "src/ui_png.js": "ui_png.js", "src/touch_reader.py": "touch_reader.py", "src/ui.fonts.json": "ui.fonts.json", "src/ui.f20.font.gz": "ui.f20.font.gz", "src/ui.f24.font.gz": "ui.f24.font.gz", "src/ui.f32.font.gz": "ui.f32.font.gz", "src/ui.f44.font.gz": "ui.f44.font.gz" } },
-    "tool/pcm_play": { "version": "1.0.1", "files": { "src/pcm_play.py": "pcm_play.py" } },
-    "tool/speakers": { "version": "1.0.0", "files": { "src/speakers.js": "speakers.js" } }
+    "native/frame_out": {
+      "version": "1.0.0",
+      "files": {
+        "core/frame_out.c": "frame_out.c",
+        "core/frame_out.h": "frame_out.h"
+      }
+    },
+    "native/touch": {
+      "version": "1.0.0",
+      "files": {
+        "core/touch.c": "touch.c",
+        "core/touch.h": "touch.h"
+      }
+    },
+    "native/winston_out": {
+      "version": "1.0.0",
+      "files": {
+        "core/winston_out.c": "winston_out.c",
+        "core/winston_out.h": "winston_out.h",
+        "core/protocol/ivi-application.xml": "ivi-application.xml",
+        "core/protocol/ivi-controller.xml": "ivi-controller.xml",
+        "core/protocol/linux-dmabuf-unstable-v1.xml": "linux-dmabuf-unstable-v1.xml"
+      }
+    },
+    "common/qrcode": {
+      "version": "1.0.0",
+      "files": {
+        "src/qrcode.js": "qrcode.js"
+      }
+    },
+    "tool/cluster_render_client": {
+      "version": "1.0.0",
+      "files": {
+        "src/cluster_render_client.js": "cluster_render_client.js"
+      }
+    },
+    "tool/touch_ui": {
+      "version": "1.0.0",
+      "files": {
+        "src/ui_canvas.js": "ui_canvas.js",
+        "src/ui_kit.js": "ui_kit.js",
+        "src/ui_host.js": "ui_host.js",
+        "src/ui_png.js": "ui_png.js",
+        "src/touch_reader.py": "touch_reader.py",
+        "src/ui.fonts.json": "ui.fonts.json",
+        "src/ui.f20.font.gz": "ui.f20.font.gz",
+        "src/ui.f24.font.gz": "ui.f24.font.gz",
+        "src/ui.f32.font.gz": "ui.f32.font.gz",
+        "src/ui.f44.font.gz": "ui.f44.font.gz"
+      }
+    },
+    "tool/pcm_play": {
+      "version": "1.0.1",
+      "files": {
+        "src/pcm_play.py": "pcm_play.py"
+      }
+    },
+    "tool/speakers": {
+      "version": "1.0.0",
+      "files": {
+        "src/speakers.js": "speakers.js"
+      }
+    }
   },
   "files": [
     {
@@ -52,6 +107,11 @@
     {
       "path": "gs_worker.js",
       "from": "src/gs_worker.js",
+      "mode": "0644"
+    },
+    {
+      "path": "relay.js",
+      "from": "src/relay.js",
       "mode": "0644"
     },
     {

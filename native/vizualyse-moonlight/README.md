@@ -5,7 +5,9 @@
 to the central screen, with their sound through the car's speakers and game
 controllers. Only while parked (the iDrive app tells it the car's speed).
 Experimental: tested off the car against a real Sunshine (below), and on a
-car (0.1.x, decoding in software).
+car (0.1.x, decoding in software). When a PC cannot be reached directly,
+Moonlight can fall back through IterioDev Tailscale's SOCKS5 proxy (default
+`127.0.0.2:1055`). It does not add or use a WireGuard tunnel.
 
 1. On the PC: install and run Sunshine, and put the PC on the same Wi-Fi as
    the car (the phone's hotspot, which the head unit is on through
@@ -15,7 +17,11 @@ car (0.1.x, decoding in software).
 3. On the phone page: **Add** the PC's address, then **Pair**. The page shows
    a 4-digit PIN. On the PC open Sunshine's page (https://localhost:47990),
    go to **PIN**, pick the request from **iDrive** and type the PIN.
-4. Pick a game, the resolution and frame rate (the bitrate follows them,
+4. If the PC is away from the car's local network, put it on the same Tailscale
+   tailnet, enable the SOCKS5 proxy in IterioDev's Tailscale app, and add the
+   PC using its Tailscale IPv4 address (`100.x.y.z`). Moonlight tries the
+   direct address first and uses SOCKS5 only when that connection fails.
+5. Pick a game, the resolution and frame rate (the bitrate follows them,
    or set it by hand), and **Play**.
    **Stop** leaves the game running on the PC (Play then resumes it); **Quit
    game** closes it.
@@ -56,11 +62,12 @@ the car. The cluster and the HUD are unchanged.
 | Part | Runs as | Does |
 |---|---|---|
 | `server.js` | root | the phone page on port 8490 (token in the QR link); the PCs, pairing and the games; starts the stream's processes; the iDrive app's socket |
-| `gamestream.js` | root | GameStream over HTTP / HTTPS: serverinfo, PIN pairing, the app list, launch / resume, quit. The host's certificate from pairing is pinned on every HTTPS request after |
+| `gamestream.js` | root / `gs_worker.js` as `NET_UID` | GameStream over HTTP / HTTPS: serverinfo, PIN pairing, the app list, launch / resume, quit. The host's certificate from pairing is pinned on every HTTPS request after |
+| `relay.js` | root | Tailscale-only SOCKS5 TCP/UDP relay. The worker probes direct reachability as `NET_UID`; if it fails, this relay exposes Moonlight's TCP and UDP ports on `127.0.0.1` and forwards them through `127.0.0.2:1055` (`MOONLIGHT_SOCKS_HOST` and `MOONLIGHT_SOCKS_PORT` override it). |
 | `moonlight-core` | root | C, on [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c): the stream itself (RTSP, the control stream, video and audio over UDP with FEC). Decodes the video itself (`core/decode.h`) straight into an mgu-render frame file: on the GPU through the unit's Intel Media SDK (`core/decode_msdk.c`, ported from upstream's waze-on-cluster), else FFmpeg 6.1.2's H.264 decoder built in (`core/decode_av.c`). A frame gets no picture while more wait behind it, so a late one is replaced, never queued. Audio decoded (Opus) to S16LE 48 kHz stereo on fd 3, events as `@{json}` lines on stderr (`stats` every second: frames in, pictures out, skipped, ms per decode), commands (the phone pad, keys, quit) on stdin. Reads the gamepads itself, from evdev and XInput USB pads through usbfs (`core/pads.c`). `gencert` makes the client certificate |
 | `console_out.js` | root | makes mgu-render's frame file `/dev/shm/mgu-video-vizualyse_moonlight` and shows it over the whole screen, black bars at the sides; the stop hint as a picture over it for 10 s (`hint.rgba`, drawn at build time). For the cluster and the HUD, a small frame file in `/dev/shm/vizualyse-moonlight/` that `server.js` packs for cluster-render |
 | `pcm_play.py` | root, mgu-python | the audio into SmartXbar's `CarPlayMain_CF_48_STEREO` (heard only while CarPlay is the source: knowledge/sound.md). Makes the stream's lock as the system does (`ent_alsa:mgu_alsa` 0660) before opening: opened first by root it was root's, and CarPlay went silent until a restart (0.2.1) |
-| `firewall.js` | root | in-memory nftables rules: the page's TCP 8490 on `wlan0` while on; UDP from the PC being streamed (47998-48000) while streaming |
+| `firewall.js` | root | in-memory nftables rules: the page's TCP 8490 on `wlan0` while on; UDP from the directly connected PC (47998-48000) while streaming |
 | `control.js` | root | the iDrive app's socket, `/dev/shm/vizualyse-moonlight/ctl.sock`: status, enable, disable, stop, quit, resume, output, touch, speed (above 3 km/h a stream stops and none starts); `{"ev":"list"}` to the app from the touch screen's List button |
 | `touch.js`, `touch_view.js` | root (`touch_reader.py`: mgu-python) | the touch screen (below), in the platform's touch kit (`tool/touch_ui`: `ui_kit.js`, `ui_host.js`, `ui_canvas.js`, `touch_reader.py`, the fonts); the QR code from `qrcode.js` (`common/qrcode`) |
 
@@ -97,6 +104,10 @@ and hidden when it starts to.
   its screen state and shows the list.
 
 ## Off the car
+
+`node test/relay_test.js` (Node 8 or newer): the Tailscale-only SOCKS5 relay
+against a local fake proxy and Sunshine host, including the direct TCP probe,
+SOCKS5 CONNECT, UDP ASSOCIATE, and Moonlight's UDP 47998 / 48010 paths.
 
 `node test/touch_test.js [out-dir]` (Node 8 or newer, no Docker): the touch
 screen's look in every state (the kit's lint clean in both tabs and with the

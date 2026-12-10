@@ -1,12 +1,36 @@
 {
   "build": "node tools/build.js",
-  "requires": { "vizualyse-moonlight": "0.3.0" },
+  "requires": {
+    "vizualyse-moonlight": "0.3.2"
+  },
   "uninstallable": true,
-  "mguHmi": ["ID7"],
+  "mguHmi": [
+    "ID7"
+  ],
   "platform": {
-    "app/qr_png": { "version": "1.0.0", "files": { "src/qr_png.js": "qr_png.js" } },
-    "app/touch_mode": { "version": "1.1.0", "files": { "src/touch_mode.js": "touch_mode.js" } },
-    "app/vehicle_speed": { "version": "1.0.0", "files": { "src/vehicle_speed.js": "vehicle_speed.js" } },
-    "common/qrcode": { "version": "1.0.0", "files": { "src/qrcode.js": "qrcode.js" } }
+    "app/qr_png": {
+      "version": "1.0.0",
+      "files": {
+        "src/qr_png.js": "qr_png.js"
+      }
+    },
+    "app/touch_mode": {
+      "version": "1.1.0",
+      "files": {
+        "src/touch_mode.js": "touch_mode.js"
+      }
+    },
+    "app/vehicle_speed": {
+      "version": "1.0.0",
+      "files": {
+        "src/vehicle_speed.js": "vehicle_speed.js"
+      }
+    },
+    "common/qrcode": {
+      "version": "1.0.0",
+      "files": {
+        "src/qrcode.js": "qrcode.js"
+      }
+    }
   }
 }

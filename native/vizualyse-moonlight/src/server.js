@@ -49,6 +49,7 @@ const crypto = require('crypto');
 const { spawn, execFile, execFileSync } = require('child_process');
 const { URL } = require('url');
 const firewall = require('./firewall.js');
+const relay = require('./relay.js');
 const consoleOut = require('./console_out.js');
 const { startControl } = require('./control.js');
 const { fork } = require('child_process');
@@ -171,7 +172,12 @@ function bitrate() {
 
 /* [{ id, name, address, httpsPort, serverCert, paired, appversion, ... }] */
 let hosts = readJson(HOSTS_FILE) || [];
-function saveHosts() { try { writeJson(HOSTS_FILE, hosts); } catch (e) { log('hosts: ' + e.message); } }
+function saveHosts() {
+    try {
+        const saved = hosts.map((h) => { const copy = Object.assign({}, h); delete copy.via; return copy; });
+        writeJson(HOSTS_FILE, saved);
+    } catch (e) { log('hosts: ' + e.message); }
+}
 function hostById(id) { return hosts.filter((h) => h.id === id)[0] || null; }
 /* GameStream through the worker, as NET_UID: the same methods as
  * gamestream.js's GameStream, each a promise; the host's httpsPort and
@@ -205,7 +211,7 @@ function call(h, op, args, timeout) {
         const t = setTimeout(() => { if (pending.delete(id)) reject(new Error('no answer from the network worker')); }, timeout || 30000);
         pending.set(id, { h: h, resolve: (r) => { clearTimeout(t); resolve(r); }, reject: (e) => { clearTimeout(t); reject(e); } });
         worker.send({ id: id, op: op, ident: ID, args: args,
-            host: { address: h.address, httpPort: h.httpPort, httpsPort: h.httpsPort, serverCert: h.serverCert } });
+            host: { address: h.via ? relay.LOCAL : h.address, httpPort: h.httpPort, httpsPort: h.httpsPort, serverCert: h.serverCert } });
     });
 }
 function client(h) {
@@ -223,8 +229,39 @@ function hostView(h) {
         busy: !!h.currentGame, currentGame: h.currentGame || 0, error: h.error || null, apps: h.apps || null };
 }
 
+/* Select the direct route first. Only if the NET_UID probe fails do we
+ * start the Tailscale SOCKS5 relay and repeat the probe through localhost. */
+async function ensureReachable(h) {
+    // Never move or tear down the route under a live stream.
+    if (session && session.host && session.host.id === h.id) {
+        if (h.via && relay.target === h.address) return true;
+        if (!h.via) return false;
+    }
+    if (session && session.host && session.host.id !== h.id) {
+        throw new Error('cannot switch hosts while a stream is active');
+    }
+    h.via = false;
+    const direct = await call(h, 'probe', [1500], 5000);
+    if (direct) {
+        if (relay.target === h.address) relay.stop();
+        return false;
+    }
+
+    log('hosts: ' + h.address + ' is not reachable directly; trying Tailscale SOCKS5');
+    await relay.start(h.address);
+    h.via = true;
+    const throughTailscale = await call(h, 'probe', [2500], 6000);
+    if (!throughTailscale) {
+        relay.stop();
+        h.via = false;
+        throw new Error(h.address + ' is not reachable directly or through Tailscale SOCKS5');
+    }
+    return true;
+}
+
 function refreshHost(h) {
-    return client(h).serverInfo().then((i) => {
+    return ensureReachable(h).then(() => client(h).serverInfo()).then((i) => {
+        h.id = h.id || i.uniqueId || h.address;
         h.name = i.name; h.appversion = i.appversion; h.gfeversion = i.gfeversion; h.codecs = i.codecs;
         h.httpsPort = i.httpsPort; h.mac = i.mac; h.currentGame = i.currentGame; h.online = true; h.error = null;
         if (h.serverCert && !i.paired) { h.paired = false; h.error = 'the PC no longer knows this car: pair again'; }
@@ -236,13 +273,22 @@ function refreshHost(h) {
 function addHost(address) {
     const a = String(address || '').trim();
     if (!/^[A-Za-z0-9.-]{1,253}$/.test(a)) return Promise.reject(new Error('an IP address or host name'));
-    const h = { address: a, id: null, name: a };
-    return client(h).serverInfo().then((i) => {
-        const id = i.uniqueId || a;
+    const candidate = { address: a, id: null, name: a };
+    return refreshHost(candidate).then((found) => {
+        if (!found.online) throw new Error(found.error || 'the PC is not reachable');
+        const id = found.id || a;
         let known = hostById(id);
-        if (!known) { known = { id: id, address: a }; hosts.push(known); }
+        if (!known) { known = found; hosts.push(known); }
+        else {
+            const via = found.via;
+            Object.assign(known, found);
+            if (via) known.via = true;
+        }
         known.address = a;
-        return refreshHost(known).then(() => { saveHosts(); log('hosts: ' + known.name + ' at ' + a + (known.paired ? ', paired' : '')); return known; });
+        saveHosts();
+        log('hosts: ' + known.name + ' at ' + a + (known.paired ? ', paired' : '') +
+            (known.via ? ' via Tailscale' : ' directly'));
+        return known;
     });
 }
 
@@ -255,7 +301,7 @@ function startPairing(h) {
     const p = pairing;
     h.serverCert = undefined; h.paired = false;
     log('pair: ' + h.name + ', waiting for the PIN to be typed on the PC');
-    client(h).pair(pin, 180000).then((cert) => {
+    ensureReachable(h).then(() => client(h).pair(pin, 180000)).then((cert) => {
         h.serverCert = cert; h.paired = true; h.error = null;
         saveHosts();
         p.state = 'paired';
@@ -433,9 +479,11 @@ function startStream(h, app, launch, retried) {
         small = path.join(SMALL_DIR, 'small-' + out.target);
         consoleOut.frameFile(small, fw, fh);
     }
-    if (!NO_FIREWALL) { try { firewall.host(h.address); } catch (e) { log('firewall: ' + e.message); } }
-    const args = ['stream', '--address', h.address, '--appversion', h.appversion || '7.1.431.-1', '--gfeversion', h.gfeversion || '',
-        '--rtsp', launch.rtsp || '', '--codecs', String(h.codecs || 1), '--width', String(w), '--height', String(hgt),
+    if (!NO_FIREWALL) { try { firewall.host(h.via ? null : h.address); } catch (e) { log('firewall: ' + e.message); } }
+    const streamAddress = h.via ? relay.LOCAL : h.address;
+    const streamRtsp = h.via ? String(launch.rtsp || '').replace(/^(rtsp(?:e|enc)?:\/\/)[^:/]+/i, '$1' + relay.LOCAL) : (launch.rtsp || '');
+    const args = ['stream', '--address', streamAddress, '--appversion', h.appversion || '7.1.431.-1', '--gfeversion', h.gfeversion || '',
+        '--rtsp', streamRtsp, '--codecs', String(h.codecs || 1), '--width', String(w), '--height', String(hgt),
         '--fps', String(fps), '--bitrate', String(kbps), '--rikey', launch.rikey, '--rikeyid', String(launch.rikeyid),
         '--uid', String(NET_UID), '--gid', String(NET_UID), '--frame-file', out.console ? consoleOut.FILE : small, '--decoder', DECODER];
     if (!out.console) args.push('--out-fps', String(out.fps));
@@ -563,6 +611,9 @@ function play(hostId, appId, retried) {
     if (!h) return Promise.reject(new Error('no such PC'));
     if (!h.paired) return Promise.reject(new Error(h.name + ' is not paired: pair it first'));
     if (moving()) return Promise.reject(new Error('only while parked: the car is moving (' + vehicle.kmh + ' km/h)'));
+    if (session && session.host.id !== h.id) {
+        return new Promise((resolve) => stopSession('replaced', resolve)).then(() => play(hostId, appId, retried));
+    }
     return refreshHost(h).then(() => {
         if (h.online === false) throw new Error(h.name + ' is not reachable: ' + h.error);
         if (!h.paired) throw new Error(h.error || h.name + ' is not paired');
@@ -592,6 +643,7 @@ function quitGame() {
     const h = hid && hostById(hid);
     if (!h) return Promise.reject(new Error('no PC to quit a game on'));
     return new Promise((resolve) => stopSession('quit', resolve))
+        .then(() => ensureReachable(h))
         .then(() => client(h).quit())
         .then(() => { last = Object.assign({}, last, { state: 'ended', note: 'the game was closed on ' + h.name }); return refreshHost(h); })
         .then(() => saveHosts());
@@ -749,13 +801,14 @@ function phonePad(b) {
 const ROUTES = {
     '/api/hosts/add': (b) => addHost(b.address).then(() => null),
     '/api/hosts/remove': (b) => { hosts = hosts.filter((h) => h.id !== b.id); saveHosts(); return Promise.resolve(null); },
-    '/api/hosts/refresh': () => Promise.all(hosts.map((h) => refreshHost(h).then((x) => (x.paired ? client(x).appList().then((a) => { x.apps = a; }, () => null) : null))))
+    '/api/hosts/refresh': () => hosts.reduce((p, h) => p.then(() => refreshHost(h).then((x) =>
+        (x.paired ? ensureReachable(x).then(() => client(x).appList()).then((a) => { x.apps = a; }, () => null) : null))), Promise.resolve())
         .then(() => { saveHosts(); return null; }),
     '/api/pair': (b) => { const h = hostById(b.id); return h ? startPairing(h).then(() => null) : Promise.reject(new Error('no such PC')); },
     '/api/apps': (b) => {
         const h = hostById(b.id);
         if (!h) return Promise.reject(new Error('no such PC'));
-        return client(h).appList().then((a) => { h.apps = a; saveHosts(); return null; });
+        return ensureReachable(h).then(() => client(h).appList()).then((a) => { h.apps = a; saveHosts(); return null; });
     },
     '/api/play': (b) => play(b.id, b.app).then(() => null),
     '/api/stop': () => new Promise((r) => stopSession('stopped from the phone', () => r(null))),
@@ -788,6 +841,7 @@ function setEnabled(on) {
     if (on) { if (!NO_FIREWALL) { try { log('firewall: ' + firewall.add(PORT, IFNAME) + ' rule for ' + IFNAME + ' tcp ' + PORT); } catch (e) { log('firewall: ' + e.message); } } }
     else {
         stopSession('turned off');
+        relay.stop();
         if (!NO_FIREWALL) { try { log('firewall: removed ' + firewall.remove() + ' rule(s)'); } catch (e) { log('firewall: ' + e.message); } }
     }
     log('moonlight: ' + (on ? 'on' : 'off'));
@@ -827,6 +881,7 @@ function shutdown(sig) {
     log('stopping (' + sig + ')');
     touch.drop('the tool stops');
     stopSession('shutting down');
+    relay.stop();
     consoleVideo.stop();
     cr.close();
     if (!NO_FIREWALL) { try { log('firewall: removed ' + firewall.remove() + ' rule(s)'); } catch (e) { log('firewall: ' + e.message); } }
@@ -857,5 +912,9 @@ setInterval(scanPads, 5000);
 readNet();
 setInterval(readNet, NET_MS);
 /* the PCs' state (online, paired, a game running), for the page */
-setInterval(() => { if (!session) hosts.forEach((h) => refreshHost(h)); }, 15000);
-hosts.forEach((h) => refreshHost(h));
+function refreshHosts() {
+    if (session) return Promise.resolve();
+    return hosts.reduce((p, h) => p.then(() => refreshHost(h)), Promise.resolve());
+}
+setInterval(() => { refreshHosts().catch((e) => log('hosts: refresh: ' + e.message)); }, 15000);
+refreshHosts().catch((e) => log('hosts: refresh: ' + e.message));

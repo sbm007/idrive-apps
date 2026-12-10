@@ -16,6 +16,7 @@
 const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
+const net = require('net');
 
 const HTTP_PORT = 47989;
 const HTTPS_PORT = 47984;
@@ -120,6 +121,24 @@ class GameStream {
     _url(path, params) {
         const q = Object.assign({ uniqueid: this.id.uniqueId, uuid: uuid() }, params || {});
         return path + '?' + Object.keys(q).map((k) => k + '=' + encodeURIComponent(q[k])).join('&');
+    }
+
+    /* A short reachability check on the uplink uid. Root has no route to the
+     * phone hotspot's network on the head unit, so this must run in gs_worker. */
+    probe(timeout) {
+        return new Promise((resolve) => {
+            const s = net.connect(this.host.httpPort, this.host.address);
+            let done = false;
+            const finish = (ok) => {
+                if (done) return;
+                done = true;
+                s.destroy();
+                resolve(ok);
+            };
+            s.setTimeout(timeout || 1500, () => finish(false));
+            s.once('connect', () => finish(true));
+            s.once('error', () => finish(false));
+        });
     }
 
     /* GET over HTTP or HTTPS (with the client certificate, the host's pinned

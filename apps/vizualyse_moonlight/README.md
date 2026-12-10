@@ -6,6 +6,22 @@ The iDrive 7 app for [vizualyse-moonlight](../../native/vizualyse-moonlight)
 Pairing, the host and the game are picked on the phone page the tool serves.
 The tile is **Moonlight**.
 
+## Tailscale fallback
+
+Moonlight tries the PC's configured address directly first. If the GameStream
+TCP probe fails, it falls back through IterioDev's Tailscale SOCKS5 proxy
+(`127.0.0.2:1055`). Install and sign in to IterioDev Tailscale on the head
+unit, enable its SOCKS5 proxy as root on the head unit:
+
+```sh
+echo 1055 > /var/opt/iteriodev-tailscale/socks5-port
+systemctl restart iteriodev-tailscale
+```
+
+Then add the PC using its Tailscale IPv4 address (`100.x.y.z`). The fallback
+relays the GameStream TCP ports and Moonlight's UDP streaming ports; it does
+not use Moonride's WireGuard tunnel or require a WireGuard app.
+
 ## The touch screen, and the list
 
 Opening the app opens its **touch screen** (drawn by the tool over the app
