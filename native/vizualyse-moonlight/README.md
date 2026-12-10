@@ -2,8 +2,9 @@
 
 **Moonlight** for the iDrive 7 head unit: games streamed from a PC running
 [Sunshine](https://github.com/LizardByte/Sunshine) (the GameStream protocol)
-to the central screen, with their sound through the car's speakers and game
-controllers. Only while parked (the iDrive app tells it the car's speed).
+to supported vehicle displays, with their sound through the car's speakers and game
+controllers. Parked-only by default; passenger-display playback while moving
+requires an explicit disclaimer-confirmed opt-in in the phone page settings.
 Experimental: tested off the car against a real Sunshine (below), and on a
 car (0.1.x, decoding in software). When a PC cannot be reached directly,
 Moonlight can fall back through IterioDev Tailscale's SOCKS5 proxy (default
@@ -202,3 +203,14 @@ MIT, Opus BSD-3-Clause, FFmpeg's decoder LGPL-2.1+ (`ffmpeg-LGPL-2.1.txt`),
 the Media SDK headers MIT.
 [THIRD-PARTY.md](THIRD-PARTY.md), shipped in the kit, names the exact
 versions and where their source is.
+
+
+## Passenger-display playback opt-in
+
+Playback is parked-only by default: the tool stops an active stream and rejects
+new launches when the vehicle speed exceeds 3 km/h. The phone page provides an
+**Allow streaming while moving** setting under **Passenger-display playback**.
+Turning it on requires confirming a disclaimer; the API also requires an
+explicit disclaimer-acceptance field. The setting is intended only for a
+physically separate passenger display that cannot be seen or operated by the
+driver. Turning the setting off while moving stops an active stream.

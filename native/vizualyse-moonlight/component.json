@@ -1,10 +1,10 @@
 {
   "id": "vizualyse-moonlight",
   "kind": "tool",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "license": "GPL-3.0-or-later",
   "title": "Moonlight",
-  "description": "EXPERIMENTAL. Streams games from a PC running Sunshine (GameStream) to the central screen (or the cluster or the HUD) while parked, decoded on the car's GPU, with the sound through the speakers and game controllers (a wired Xbox 360-style USB pad, or the phone as a pad; no Bluetooth pads). Pair the PC and pick a game on the phone page: scan the QR code on the iDrive Moonlight page, with a Tailscale SOCKS5 fallback when the PC is not directly reachable.",
+  "description": "EXPERIMENTAL. Streams games from a PC running Sunshine (GameStream) to supported vehicle displays, decoded on the car's GPU, with sound and game-controller support. Parked-only by default; passenger-only display playback while moving is an explicit, disclaimer-confirmed opt-in.",
   "requires": {
     "mgu-deploy": "0.7.0",
     "cluster-render": "0.4.2",

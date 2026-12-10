@@ -21,12 +21,10 @@
  * on the PC); Quit game (closes it on the PC); Resume last (the last host
  * and game again); and an info line (host, game, fps, controllers).
  *
- * Only while parked: the app reads the car's speed once a second
- * (vehicle_speed.js) and hands it to the tool, which stops a stream above
- * 3 km/h and starts none. So the app holds the tool's control socket while
- * it runs (moonlight_control.js), not only while its page shows: a stream
- * covers the page. The tool keeps running without it. The structure follows
- * vizualyse_cast.
+ * Parked-only by default: the app reads the car's speed once a second
+ * (vehicle_speed.js) and hands it to the tool. A disclaimer-confirmed
+ * passenger-display setting can opt out of the speed interlock. The app holds
+ * the control socket while it runs, not only while its page shows.
  */
 'use strict';
 

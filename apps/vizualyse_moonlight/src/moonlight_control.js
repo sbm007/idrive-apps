@@ -12,7 +12,7 @@
  * (the last host and game again), {"cmd":"output","output":...} (where the
  * picture goes: console, map or hud), {"cmd":"touch","on":bool} (the touch
  * screen over the app's screen state) and {"cmd":"speed","kmh":...} (the car's
- * speed, about once a second, for "only while parked"). Connected while the
+ * speed, about once a second, for the parked-only default interlock. Connected while the
  * app runs (the speed goes on while a stream covers the page), retried once
  * a second; the tool keeps running without it.
  */
@@ -145,7 +145,7 @@ class MoonlightControl extends EventEmitter {
         if (s.state === 'starting') return 'Starting ' + (what || 'the stream') + '...';
         if (s.state === 'error') return 'Error: ' + (s.error || 'the stream failed');
         if (s.state === 'ended') return 'Ended' + (what ? ': ' + what : '') + (s.note ? ' - ' + s.note : '');
-        if (s.moving) return 'Only while parked - the car is moving (' + Math.round(s.speed * 0.621371) + ' mph)';
+        if (s.moving) return s.settings && s.settings.allowWhileMoving ? 'Vehicle moving - passenger-display playback override is enabled' : 'Vehicle moving - streaming is disabled; enable passenger-display playback in the phone settings if this is a passenger-only display';
         if (!s.link) return "Waiting for the phone's hotspot (uplink " + (s.uplink || 'unknown') + ')';
         if (s.note) return s.note;
         return 'Ready - scan the QR code to pair and pick a game';

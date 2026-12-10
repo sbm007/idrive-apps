@@ -23,7 +23,7 @@
  * error shows; on / off sends disable and enable, off hides the QR; the
  * output drop-down shows the tool's choice and sends a new one; the car's
  * speed (a fake Vehicle2) goes to the tool once a second, and keeps going
- * with the page hidden (the socket stays open); "only while parked" shows;
+ * with the page hidden (the socket stays open); the moving-state interlock message shows;
  * the tool going away is shown.
  */
 const assert = require('assert');
@@ -343,12 +343,12 @@ async function main() {
     await until('speed 30 sent', () => received.some((c) => c.cmd === 'speed' && c.kmh === 30), 3000);
     st = Object.assign({}, st, { moving: true, speed: 30 });
     tool.broadcast();
-    await until('moving shown', () => /^Only while parked - the car is moving \(19 mph\)/.test(S.text || ''));
+    await until('moving shown', () => /^Vehicle moving - streaming is disabled; enable passenger-display playback/.test(S.text || ''));
     st = Object.assign({}, st, { moving: false, speed: 0 });
     speedRaw = 0;
     tool.broadcast();
     await until('ready again', () => /^Ready/.test(S.text || ''));
-    console.log('ok   the speed goes to the tool once a second (none while invalid); "only while parked" shows');
+    console.log('ok   the speed goes to the tool once a second (none while invalid); the moving-state interlock message shows');
 
     st = Object.assign({}, st, { canResume: true, last: { host: 'GAMING-PC', app: 'Forza Horizon 5' } });
     tool.broadcast();

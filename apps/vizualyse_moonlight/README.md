@@ -2,7 +2,7 @@
 
 The iDrive 7 app for [vizualyse-moonlight](../../native/vizualyse-moonlight)
 (Moonlight), which streams games from a PC running
-[Sunshine](https://github.com/LizardByte/Sunshine) to the central screen.
+[Sunshine](https://github.com/LizardByte/Sunshine) to supported vehicle displays.
 Pairing, the host and the game are picked on the phone page the tool serves.
 The tile is **Moonlight**.
 
@@ -25,7 +25,7 @@ not use Moonride's WireGuard tunnel or require a WireGuard app.
 ## The touch screen, and the list
 
 Opening the app opens its **touch screen** (drawn by the tool over the app
-area) by itself while parked: on its **Stream** tab the phone page's QR code,
+area) by itself: on its **Stream** tab the phone page's QR code,
 the stream (its state, frame rate and decoding, the game, the PC and the
 controllers) with **Stop**, **Quit game** and **Resume last**, **Picture on**
 (Centre console, Cluster, HUD) and Moonlight on / off; on its **Info** tab
@@ -51,8 +51,8 @@ One `LT_State_Wide` page:
 
 | Row | What it does |
 |---|---|
-| status | `Ready - scan the QR code to pair and pick a game`, `Starting Forza Horizon 5 from GAMING-PC...`, `Streaming Forza Horizon 5 from GAMING-PC - 20 s`, `Ended: ...`, `Only while parked - the car is moving (19 mph)`, `Waiting for the phone's hotspot`, `The touch screen is up - List (top right) or the back arrow returns here`, `Error: ...` (the stream's, or a failed command's for 10 s), `The Moonlight tool is not running - install Moonlight (the tool) from the Store`. Plain ASCII: names from the PC are, too |
-| Touch screen | opens the empty screen state, then `touch`: the tool's touch screen over the app area (above). Off while the car moves (`(only while parked)`) |
+| status | `Ready - scan the QR code to pair and pick a game`, `Starting Forza Horizon 5 from GAMING-PC...`, `Streaming Forza Horizon 5 from GAMING-PC - 20 s`, `Ended: ...`, `Vehicle moving - streaming is disabled; enable passenger-display playback in the phone settings if this is a passenger-only display`, `Waiting for the phone's hotspot`, `The touch screen is up - List (top right) or the back arrow returns here`, `Error: ...` (the stream's, or a failed command's for 10 s), `The Moonlight tool is not running - install Moonlight (the tool) from the Store`. Plain ASCII: names from the PC are, too |
+| Touch screen | opens the empty screen state, then `touch`: the tool's touch screen over the app area (above). The touch screen remains available while the car moves |
 | QR code | the phone page's link, an `LT_Label_1Graphic_Scalable` showing a PNG from `/dev/shm/vizualyse_moonlight_qr_<uid>/` |
 | link | the same link as text, and how to use it |
 | Moonlight: on / off | the whole service (`enable` / `disable`) |
@@ -62,14 +62,20 @@ One `LT_State_Wide` page:
 | Resume last | starts the last host and game again; enabled while nothing streams and the tool says `canResume` |
 | info | while there is a host: host (address), game, fps (GPU or software decoding), controllers; otherwise the uplink, the renderer, the controllers and the last game |
 
-## Only while parked
+## Parked-only interlock and passenger-display opt-in
 
-The app reads the car's speed every second, `Vehicle2.statusCarSpeed2`
+By default, the app reads the car's speed every second, `Vehicle2.statusCarSpeed2`
 (instance `1`, `speedVehicleCentreOfGravity` / 64 = km/h, 65535 invalid;
 `manifest.json` asks to read it, the SDK's `someipBuilders.buildTypedProxy`
 reads it: `src/vehicle_speed.js`), and sends it to the tool. The tool stops
-a stream above 3 km/h and starts none; without any reading (a bench, or the
-app not started) it doesn't block.
+a stream above 3 km/h and starts none.
+
+The phone page's **Passenger-display playback** setting is off by default.
+Enabling **Allow streaming while moving** requires confirmation of a disclaimer
+and disables that parked-only interlock. It is intended only for a physically
+separate passenger-only display that the driver cannot see and must not be
+operated by the driver. Disabling the setting while moving stops an active
+stream. The vehicle operator remains responsible for safe and lawful use.
 
 ## The socket
 

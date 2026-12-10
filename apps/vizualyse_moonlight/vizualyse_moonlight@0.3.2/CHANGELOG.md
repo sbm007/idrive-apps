@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2
+
+- Adds a phone-page Passenger-display playback setting. Playback remains parked-only by default; enabling playback while moving requires explicit disclaimer acceptance and is intended only for a physically passenger-only display. Turning the setting off while moving stops the active stream.
+- Requires vizualyse-moonlight 0.3.3.
+
+
 ## 0.3.1
 
 - The touch screen stays while driving (platform app/touch_mode 1.1.0):

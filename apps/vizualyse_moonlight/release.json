@@ -1,7 +1,7 @@
 {
   "build": "node tools/build.js",
   "requires": {
-    "vizualyse-moonlight": "0.3.2"
+    "vizualyse-moonlight": "0.3.3"
   },
   "uninstallable": true,
   "mguHmi": [

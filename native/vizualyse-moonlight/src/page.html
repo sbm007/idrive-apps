@@ -100,6 +100,13 @@
   <div class="row"><span>Let the PC change its resolution <span class="small">(Sunshine: optimise game settings)</span></span><input id="sops" type="checkbox" checked></div>
 </div>
 
+<div class="card">
+  <label class="t">Passenger-display playback</label>
+  <div class="small">By default, Moonlight stops the stream and blocks new streams when vehicle speed is above 3 km/h. If this vehicle has a separate passenger-only display that is not visible to the driver, you can explicitly opt in to keep streaming while the vehicle is moving.</div>
+  <div class="row"><span>Allow streaming while moving</span><input id="allowWhileMoving" type="checkbox"></div>
+  <div class="small">Enabling this disables Moonlight's parked-only speed interlock. Only enable it if the display is physically positioned so the driver cannot see it, the driver will not interact with the stream, and its use complies with local law. The vehicle operator remains responsible for safe use. This setting is off by default and can be turned off at any time.</div>
+</div>
+
 <div class="go">
   <button id="play">Play</button>
   <button id="stop">Stop</button>
@@ -204,7 +211,7 @@
     if (document.activeElement !== $('br')) { $('br').value = Math.round(st.bitrate / 1000); $('brv').textContent = $('br').value; }
     $('brauto').checked = st.bitrateAuto; $('br').disabled = st.bitrateAuto;
     if (document.activeElement !== $('vol')) { $('vol').value = st.volume; $('volv').textContent = st.volume; }
-    $('audio').checked = st.audio; $('sops').checked = st.sops;
+    $('audio').checked = st.audio; $('sops').checked = st.sops; $('allowWhileMoving').checked = !!st.allowWhileMoving;
   }
   var NAMES = { idle: 'Idle', starting: 'Starting…', streaming: 'Streaming', ended: 'Ended', error: 'Error' };
   function show(s) {
@@ -225,7 +232,7 @@
     if (s.app) m.push(s.app.name + (s.host ? ' from ' + s.host.name : ''));
     if (s.state === 'streaming') m.push(s.size + ' · ' + Math.round(s.kbps / 1000) + ' Mbps · ' + s.fps + ' fps in, ' + s.pps + ' shown · ' + s.rtt + ' ms' + (s.poor ? ' · poor connection' : '') + ' · ' + s.seconds + ' s');
     if (live && s.decoder) m.push((s.decoder.indexOf('msdk (GPU') === 0 ? 'decoded on the GPU' : 'decoded in software') + ', ' + s.decodeMs + ' ms a frame');
-    if (s.moving) m.push('the car is moving (' + s.speed + ' km/h): games only while parked');
+    if (s.moving) m.push('vehicle moving (' + s.speed + ' km/h)' + (s.settings.allowWhileMoving ? ' · passenger-display override enabled' : ' · streaming blocked until passenger-display playback is enabled in Settings'));
     if (!live && s.note) m.push(s.note);
     $('meta').textContent = m.join(' · ');
     $('pads').textContent = s.pads.length ? 'Controllers: ' + s.pads.map(function (x) { return x.name; }).join(', ') : 'No controller connected to the car';
@@ -253,6 +260,23 @@
   $('vol').onchange = function () { api('/api/settings', { volume: Number(this.value) }).then(show).catch(fail); };
   $('audio').onchange = function () { api('/api/settings', { audio: this.checked }).then(show).catch(fail); };
   $('sops').onchange = function () { api('/api/settings', { sops: this.checked }).then(show).catch(fail); };
+  $('allowWhileMoving').onchange = function () {
+    var enable = this.checked;
+    if (enable && !window.confirm(
+      'PASSENGER-DISPLAY OVERRIDE\n\n' +
+      'You are disabling Moonlight’s parked-only safety interlock. Video may remain visible while the vehicle is moving.\n\n' +
+      'Confirm ONLY if this display is physically passenger-only and cannot be seen by the driver, the driver will not view or operate the stream, and use is lawful where the vehicle is operated.\n\n' +
+      'You are responsible for ensuring this setup cannot distract the driver.\n\n' +
+      'Enable passenger-display playback while moving?'
+    )) {
+      this.checked = false;
+      return;
+    }
+    api('/api/settings', { allowWhileMoving: enable, passengerDisplayDisclaimerAccepted: enable }).then(show).catch(function (e) {
+      $('allowWhileMoving').checked = false;
+      fail(e);
+    });
+  };
   $('play').onclick = function () {
     $('play').disabled = true; $('err').textContent = '';
     api('/api/play', { id: sel.host, app: sel.app }).then(show).catch(fail);

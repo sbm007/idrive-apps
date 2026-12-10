@@ -3,8 +3,9 @@
 /**
  * vizualyse-moonlight: a Moonlight client for the iDrive 7 head unit. Games
  * streamed from a PC running Sunshine (GameStream) to the central screen,
- * with their sound through the car's speakers and game controllers, while
- * parked. Controlled from a phone page; the iDrive app (vizualyse_moonlight)
+ * with their sound through the car's speakers and game controllers.
+ * Parked-only by default; passenger-display playback requires explicit opt-in.
+ * Controlled from a phone page; the iDrive app (vizualyse_moonlight)
  * shows its link.
  *
  * - A web page on the uplink's Wi-Fi address (the phone's hotspot), port
@@ -23,8 +24,8 @@
  *   display's touch passively, core/touch.h; nothing is claimed or
  *   diverted), or hold Start + Back + LB + RB 2 s on a controller, or Stop on
  *   the phone page. For the first 10 s a hint over the picture says so.
- * - Only while parked: the iDrive app reads the car's speed and sends it
- *   over the control socket; above 3 km/h a stream stops and none starts.
+ * - Parked-only by default: above 3 km/h a stream stops and none starts.
+ *   A disclaimer-confirmed passenger-display setting opts out of this interlock.
  * - pcm_play.py (mgu-python) plays the audio into SmartXbar: into CarLife's
  *   source, claimed for the stream (speakers.js: the car's speakers at the
  *   iDrive volume, no CarPlay phone needed), or CarPlay's input if the
@@ -32,8 +33,8 @@
  * - The touch screen (touch.js, the platform's touch kit): the phone page's
  *   QR code, the stream with Stop / Quit game / Resume last, where the
  *   picture goes and on / off, in the app area while the iDrive app's screen
- *   state is open ({"cmd":"touch","on":true}), parked or driving (driving
- *   stops the stream, not the touch screen). A stream on the centre console
+ *   state is open ({"cmd":"touch","on":true}), parked or driving. A stream
+ *   on the centre console
  *   hides it until the stream ends; its List corner sends
  *   {"ev":"list"} to the app. Its model comes from memory (touchState()).
  *
@@ -84,8 +85,8 @@ const TOUCH_FILE = process.env.MOONLIGHT_TOUCH_FILE || '';
  * MOONLIGHT_TOUCH_IFACE turned them off); MOONLIGHT_UI_TOUCH_CMD, a
  * stand-in reader (the tests) */
 const UI_TOUCH_CMD = process.env.MOONLIGHT_UI_TOUCH_CMD ? JSON.parse(process.env.MOONLIGHT_UI_TOUCH_CMD) : null;
-/* Only while parked: faster than this (km/h, the iDrive app's reading) stops
- * a stream (knowledge/vehicle-data.md) */
+/* Parked-only default: faster than this (km/h, the iDrive app's reading)
+ * stops a stream unless passenger-display playback was explicitly enabled. */
 const MAX_KMH = 3;
 
 /* What the phone page offers, smallest first; 720p is the default. */
@@ -160,7 +161,7 @@ const SETTINGS_FILE = path.join(STATE_DIR, 'settings.json');
 const HOSTS_FILE = path.join(STATE_DIR, 'hosts.json');
 /* bitrate 0: auto (AUTO_KBPS) */
 const settings = Object.assign({ enabled: true, output: 'console', mode: '1280x720', fps: 30, bitrate: 0, audio: true, volume: 100, sops: true,
-    localAudio: false, last: null }, readJson(SETTINGS_FILE) || {});
+    localAudio: false, allowWhileMoving: false, last: null }, readJson(SETTINGS_FILE) || {});
 /* 0.1.x saved 8000 for everyone (its default): auto from 0.2.0, once */
 if (!settings.v) { if (settings.bitrate === 8000) settings.bitrate = 0; settings.v = 2; }
 function saveSettings() { try { writeJson(SETTINGS_FILE, settings); } catch (e) { log('settings: ' + e.message); } }
@@ -328,7 +329,7 @@ function setSpeed(kmh) {
     vehicle.kmh = Math.round(v * 10) / 10;
     vehicle.at = Date.now();
     if (moving() !== was) log('parked: ' + (moving() ? 'moving, ' + vehicle.kmh + ' km/h' : 'standing, ' + vehicle.kmh + ' km/h'));
-    if (moving() && session) stopSession('the car is moving (' + vehicle.kmh + ' km/h): only while parked');
+    if (moving() && session && !settings.allowWhileMoving) stopSession('the car is moving (' + vehicle.kmh + ' km/h): playback while moving is disabled');
 }
 /* UK units, for the app's and the touch screen's texts */
 function mph(kmh) { return Math.round(kmh * 0.621371) + ' mph'; }
@@ -610,7 +611,7 @@ function play(hostId, appId, retried) {
     const h = hostById(hostId);
     if (!h) return Promise.reject(new Error('no such PC'));
     if (!h.paired) return Promise.reject(new Error(h.name + ' is not paired: pair it first'));
-    if (moving()) return Promise.reject(new Error('only while parked: the car is moving (' + vehicle.kmh + ' km/h)'));
+    if (moving() && !settings.allowWhileMoving) return Promise.reject(new Error('the car is moving (' + vehicle.kmh + ' km/h): enable passenger-display playback in Settings to continue'));
     if (session && session.host.id !== h.id) {
         return new Promise((resolve) => stopSession('replaced', resolve)).then(() => play(hostId, appId, retried));
     }
@@ -684,7 +685,7 @@ function status() {
         pads: padList, canResume: !!settings.last && !s, last: settings.last ? { host: settings.last.host, app: settings.last.app } : null,
         error: s ? s.error : last.error || null, note: s ? null : last.note || null,
         hosts: hosts.map(hostView), pairing: pairing && pairing.state === 'waiting' || (pairing && Date.now() - pairing.started < 60000) ? pairing : null,
-        settings: { mode: settings.mode, fps: settings.fps, bitrate: bitrate(), bitrateAuto: !settings.bitrate, audio: settings.audio, volume: settings.volume, sops: settings.sops },
+        settings: { mode: settings.mode, fps: settings.fps, bitrate: bitrate(), bitrateAuto: !settings.bitrate, audio: settings.audio, volume: settings.volume, sops: settings.sops, allowWhileMoving: !!settings.allowWhileMoving },
         modes: MODES.map((m) => m.id), rates: RATES,
         touch: touch.shown(), touchWanted: touch.isWanted(),
     };
@@ -778,6 +779,9 @@ function setOutput(id) {
 }
 
 function setSettings(b) {
+    if (b.allowWhileMoving === true && b.passengerDisplayDisclaimerAccepted !== true) {
+        return 'confirm the passenger-display disclaimer before enabling playback while moving';
+    }
     if (b.mode && MODES.some((m) => m.id === b.mode)) settings.mode = b.mode;
     if (RATES.indexOf(Number(b.fps)) >= 0) settings.fps = Number(b.fps);
     /* 0 (or "auto"): by size and rate */
@@ -785,7 +789,16 @@ function setSettings(b) {
     if (typeof b.audio === 'boolean') settings.audio = b.audio;
     if (b.volume !== undefined) settings.volume = Math.max(0, Math.min(150, Math.round(Number(b.volume) || 0)));
     if (typeof b.sops === 'boolean') settings.sops = b.sops;
+    if (b.allowWhileMoving === false) {
+        settings.allowWhileMoving = false;
+        if (moving() && session) stopSession('passenger-display playback disabled while the car is moving');
+        log('settings: playback while moving disabled');
+    } else if (b.allowWhileMoving === true && b.passengerDisplayDisclaimerAccepted === true) {
+        settings.allowWhileMoving = true;
+        log('settings: playback while moving enabled (disclaimer accepted)');
+    }
     saveSettings();
+    return null;
 }
 
 /* The phone pad: buttons and axes as moonlight-core takes them. */
@@ -813,7 +826,7 @@ const ROUTES = {
     '/api/play': (b) => play(b.id, b.app).then(() => null),
     '/api/stop': () => new Promise((r) => stopSession('stopped from the phone', () => r(null))),
     '/api/quit': () => quitGame().then(() => null),
-    '/api/settings': (b) => { setSettings(b); return Promise.resolve(null); },
+    '/api/settings': (b) => { const e = setSettings(b); return e ? Promise.reject(new Error(e)) : Promise.resolve(null); },
     '/api/output': (b) => setOutput(b.output),
     '/api/winston': (b) => { const e = setWinston(b.on); return e ? Promise.reject(new Error(e)) : Promise.resolve(null); },
     '/api/pad': (b) => { const e = phonePad(b); return e ? Promise.reject(new Error(e)) : Promise.resolve(null); },

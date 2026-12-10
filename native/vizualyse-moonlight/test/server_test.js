@@ -274,7 +274,21 @@ async function main() {
         s = await until(tok, 'stopped by driving off', (x) => x.state === 'ended', 8000);
         ok('20 km/h: the stream stops', s.state === 'ended' && /car is moving/.test(s.note || ''), s.note);
         const refused = await req('POST', '/api/play', { id: h.id, app: app.id }, tok);
-        ok('moving: no stream starts', refused.code === 400 && /only while parked/.test(refused.json.error), refused.json.error);
+        ok('moving: no stream starts by default', refused.code === 400 && /passenger-display playback/.test(refused.json.error), refused.json.error);
+        const noConsent = await req('POST', '/api/settings', { allowWhileMoving: true }, tok);
+        ok('moving override refuses a request without disclaimer acceptance',
+            noConsent.code === 400 && /disclaimer/.test(noConsent.json.error), noConsent.json && noConsent.json.error);
+        const consent = await req('POST', '/api/settings', {
+            allowWhileMoving: true, passengerDisplayDisclaimerAccepted: true
+        }, tok);
+        ok('passenger-display opt-in is saved only with explicit disclaimer acceptance',
+            consent.code === 200 && consent.json.settings.allowWhileMoving === true);
+        await req('POST', '/api/play', { id: h.id, app: app.id }, tok);
+        s = await until(tok, 'streaming with passenger override', (x) => x.state === 'streaming' && x.frames > 30, 25000);
+        ok('moving: stream starts after passenger-display opt-in', s.state === 'streaming' && s.moving && s.settings.allowWhileMoving);
+        await req('POST', '/api/settings', { allowWhileMoving: false }, tok);
+        s = await until(tok, 'stopped after override revoked', (x) => x.state === 'ended', 8000);
+        ok('revoking the override while moving stops the active stream', s.state === 'ended');
         await control({ cmd: 'speed', kmh: 0 });
         /* and the controller's quit combo */
         if (pads.length) {
