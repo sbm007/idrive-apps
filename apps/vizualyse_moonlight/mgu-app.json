@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "id": "vizualyse_moonlight",
-  "version": "0.3.2",
-  "tree": "vizualyse_moonlight@0.3.2",
+  "version": "0.3.3",
+  "tree": "vizualyse_moonlight@0.3.3",
   "modules": [
     "src/vizualyse_moonlight.js",
     "src/moonlight_control.js",

@@ -1,7 +1,7 @@
 {
   "id": "vizualyse-moonlight",
   "kind": "tool",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "license": "GPL-3.0-or-later",
   "title": "Moonlight",
   "description": "EXPERIMENTAL. Streams games from a PC running Sunshine (GameStream) to supported vehicle displays, decoded on the car's GPU, with sound and game-controller support. Parked-only by default; passenger-only display playback while moving is an explicit, disclaimer-confirmed opt-in.",

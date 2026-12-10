@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3
+
+- Updates the native Moonlight tool to 0.3.4, including the Node.js 8-compatible Tailscale SOCKS5 relay startup fix.
+- Keeps the Tailscale TCP/UDP fallback and passenger-display playback opt-in from 0.3.2.
+
 ## 0.3.2
 
 - Adds a phone-page Passenger-display playback setting. Playback remains parked-only by default; enabling playback while moving requires explicit disclaimer acceptance and is intended only for a physically passenger-only display. Turning the setting off while moving stops the active stream.
