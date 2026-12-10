@@ -1,15 +1,30 @@
 # Changelog
 
+## 0.3.5
+
+- Corrects and synchronizes release metadata after the 0.3.2-0.3.4 changes.
+- Sets the app package, staged tree and RHMI application metadata to 0.3.5.
+- Continues to require native Moonlight tool 0.3.4, which contains the Node.js 8 compatibility fix.
+- No additional user-facing functionality changes in this release.
+
+## 0.3.4
+
+- Fixes Tailscale SOCKS5 relay startup for the BMW's older Node.js runtime by avoiding `Promise.prototype.finally()`.
+- Retains the Tailscale TCP/UDP fallback and passenger-display playback opt-in.
+- Requires native Moonlight tool 0.3.4.
+
 ## 0.3.3
 
-- Updates the native Moonlight tool to 0.3.4, including the Node.js 8-compatible Tailscale SOCKS5 relay startup fix.
-- Keeps the Tailscale TCP/UDP fallback and passenger-display playback opt-in from 0.3.2.
+- Adds the opt-in setting for passenger-only displays to continue playback while the vehicle is moving.
+- Parked-only playback remains the default; enabling playback while moving requires explicit disclaimer acceptance.
+- Disabling the option while moving stops the active stream.
+- Requires native Moonlight tool 0.3.3.
 
 ## 0.3.2
 
-- Adds a phone-page Passenger-display playback setting. Playback remains parked-only by default; enabling playback while moving requires explicit disclaimer acceptance and is intended only for a physically passenger-only display. Turning the setting off while moving stops the active stream.
-- Requires vizualyse-moonlight 0.3.3.
-
+- Adds Tailscale fallback when a direct connection to the Sunshine host fails.
+- Uses the configured local SOCKS5 proxy for TCP and UDP GameStream traffic; no WireGuard fallback is included.
+- Requires native Moonlight tool 0.3.2.
 
 ## 0.3.1
 
