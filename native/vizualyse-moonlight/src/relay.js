@@ -176,7 +176,7 @@ function proxyWorks(ip) {
 function start(ip) {
     if (starting && starting.ip === ip) return starting;
     const g = ++generation;
-    const p = (async () => {
+    const operation = (async () => {
         if (target === ip && active) return;
         if (!await proxyWorks(ip)) {
             throw new Error('Tailscale SOCKS5 at ' + SOCKS_HOST + ':' + SOCKS_PORT +
@@ -194,7 +194,18 @@ function start(ip) {
         }
         active = true;
         console.log('Tailscale relay: ' + ip + ' via SOCKS5 ' + SOCKS_HOST + ':' + SOCKS_PORT);
-    })().finally(() => { if (g === generation) starting = null; });
+    })();
+    // The MGU ships Node.js 8.16.2, whose Promise implementation has no
+    // Promise.prototype.finally. Use then's fulfillment and rejection paths
+    // to clear the in-flight start without changing its result or error.
+    const clearStarting = () => { if (g === generation) starting = null; };
+    const p = operation.then((value) => {
+        clearStarting();
+        return value;
+    }, (err) => {
+        clearStarting();
+        throw err;
+    });
     p.ip = ip;
     starting = p;
     return p;

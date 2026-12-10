@@ -5,6 +5,10 @@ const assert = require('assert');
 const net = require('net');
 const dgram = require('dgram');
 
+// Match the MGU's Node 8.16.2 Promise API: Promise.prototype.finally is absent.
+// This guards against accidentally reintroducing a newer-runtime-only API.
+Promise.prototype.finally = undefined;
+
 const PROXY = '127.0.0.2';
 const PC = '127.0.0.3';
 const PROXY_PORT = 11055;
